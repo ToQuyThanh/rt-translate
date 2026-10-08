@@ -33,11 +33,13 @@ Two status colors are not in the catalog. They exist so a failed translation and
 ## Layout
 
 - The command bar stays at the top. Its menu is a light-dismiss acrylic flyout. The menu switches the window between Working and Config.
-- Working is the desk: the copied or written text, the rendered reply, the compose box, and history.
-- Config holds languages, direction, tone, the clipboard watch, and API keys.
-- On a wide window, history sits beside the conversation. Below 768px it stacks under the conversation. Nothing scrolls sideways.
-- Page padding is 16px. Cards use 24px where the surface is a flyout, and 16px where the column is already padded.
+- The window fills the viewport. Working and Config scroll inside that frame. Nothing scrolls sideways.
+- Working is the desk. On a wide window the copied text and the reply sit side by side and fill the reading area. The compose box stays at the bottom. History scrolls in its own rail.
+- Below 1080px the copied text and the reply stack. Below 768px history moves under the conversation and keeps its own scroll.
+- Config uses two columns on a wide window and one column below 768px. Languages, direction, tone, the clipboard watch, and API keys stay on that page.
+- Page padding is 16px. Cards use 24px on a wide window, and 16px below 768px.
 - Source and reply render as paragraphs. A blank line starts a new paragraph. A single line break stays inside the paragraph. The reply uses display type at a reading size.
+- Motion is a short entrance: the view, the menu, the reply, and a history reorder. `prefers-reduced-motion` removes those, along with the live-dot pulse and button press.
 
 ## Do
 
@@ -110,7 +112,7 @@ Component rules:
 - Every control shows a 2px primary outline on `:focus-visible`.
 - Pills are 999px badges on the strong surface.
 - If backdrop blur is unavailable, or `prefers-reduced-transparency: reduce` is set, the command bar and cards become solid.
-- `prefers-reduced-motion: reduce` removes the live-dot pulse, button motion, and the reply entrance.
+- `prefers-reduced-motion: reduce` removes the live-dot pulse, button motion, the view and menu entrance, the reply entrance, and the history reorder.
 
 ### Variables
 

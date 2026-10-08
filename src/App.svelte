@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
+  import { flip } from "svelte/animate";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import ReplyReveal from "./lib/ReplyReveal.svelte";
   import TextBlock from "./lib/TextBlock.svelte";
   import { TONES } from "./lib/prompts";
   import { languageName, type Settings, type Snapshot, type Turn } from "./lib/types";
@@ -36,6 +38,7 @@
 
   const focused = $derived(history.find((turn) => turn.id === focusId) ?? history.at(-1) ?? null);
   const working = $derived(status.endsWith("…"));
+  const motion = $derived(reduceMotion ? 0 : 220);
   const myLanguage = $derived(settings.myLanguage.trim() || "your language");
   const customerLanguage = $derived(settings.targetLanguage.trim() || "the customer language");
   const directionLabel = $derived(
@@ -235,7 +238,8 @@
         aria-label="Window"
         bind:this={menuEl}
         onkeydown={onMenuKey}
-        in:fly={{ y: reduceMotion ? 0 : 6, duration: reduceMotion ? 0 : 140 }}
+        in:fly={{ y: reduceMotion ? 0 : 8, duration: reduceMotion ? 0 : 160 }}
+        out:fade={{ duration: reduceMotion ? 0 : 100 }}
       >
         <button type="button" role="menuitemradio" aria-checked={view === "work"} onclick={() => chooseView("work")}>
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -254,190 +258,204 @@
     {/if}
   </header>
 
-  {#if view === "work"}
-    <div class="layout work">
-      <main class="stage">
-        {#if focused}
-          {#key focused.id}
-            <section class="card reading" in:fly={{ y: reduceMotion ? 0 : 10, duration: reduceMotion ? 0 : 220 }}>
-              <div class="card-head">
-                <h2>{focused.origin === "compose" ? "What you wrote" : "Copied text"}</h2>
-                <div class="meta">
-                  <span class="pill">{languageName(focused.detectedLanguage)}</span>
-                  <span class="pill" class:bad={focused.skipped}>
-                    {focused.skipped ? "Not a message"
-                    : focused.routeKind === "reply" ? `Reply in ${focused.outputLanguage}`
-                    : `Meaning in ${focused.outputLanguage}`}
-                  </span>
-                  {#if focused.actionConfidence > 0}
-                    <span class="pill">{Math.round(focused.actionConfidence * 100)}% sure</span>
-                  {/if}
-                </div>
-              </div>
-              <TextBlock text={focused.source} class="source" />
-            </section>
+  <div class="view-host">
+    {#key view}
+      {#if view === "work"}
+        <div class="layout work" in:fly={{ y: reduceMotion ? 0 : 14, duration: motion }} out:fade={{ duration: reduceMotion ? 0 : 140 }}>
+          <main class="stage">
+            <div class="reading">
+              {#if focused}
+                {#key focused.id}
+                  <section class="card" in:fly={{ y: reduceMotion ? 0 : 10, duration: motion }}>
+                    <div class="card-head">
+                      <h2>{focused.origin === "compose" ? "What you wrote" : "Copied text"}</h2>
+                      <div class="meta">
+                        <span class="pill">{languageName(focused.detectedLanguage)}</span>
+                        <span class="pill" class:bad={focused.skipped}>
+                          {focused.skipped ? "Not a message"
+                          : focused.routeKind === "reply" ? `Reply in ${focused.outputLanguage}`
+                          : `Meaning in ${focused.outputLanguage}`}
+                        </span>
+                        {#if focused.actionConfidence > 0}
+                          <span class="pill">{Math.round(focused.actionConfidence * 100)}% sure</span>
+                        {/if}
+                      </div>
+                    </div>
+                    <TextBlock text={focused.source} class="source" />
+                  </section>
 
-            <section class="card reading reply-card" in:fade={{ duration: reduceMotion ? 0 : 180 }}>
-              <h2>{focused.routeKind === "reply" ? "Paste this reply" : "Meaning"}</h2>
-              {#if focused.error}
-                <p class="error">{focused.error}</p>
-              {:else if focused.translation}
-                <TextBlock text={focused.translation} class="reply" />
-                <div class="row">
-                  <button type="button" class="primary" onclick={() => focused?.translation && copyReply(focused.translation)}>
-                    Copy reply
-                  </button>
-                </div>
+                  <section class="card reply-card">
+                    <h2>{focused.routeKind === "reply" ? "Paste this reply" : "Meaning"}</h2>
+                    {#if focused.error}
+                      <p class="error">{focused.error}</p>
+                    {:else if focused.translation}
+                      <ReplyReveal text={focused.translation} {reduceMotion}>
+                        <div class="row">
+                          <button type="button" class="primary" onclick={() => focused?.translation && copyReply(focused.translation)}>
+                            Copy reply
+                          </button>
+                        </div>
+                      </ReplyReveal>
+                    {:else}
+                      <p class="empty">Jev left this one untranslated. It looked like a click or a copy, not something to say.</p>
+                      <div class="row">
+                        <button type="button" disabled={busy} onclick={() => focused && translateAgain(focused)}>
+                          Translate anyway
+                        </button>
+                      </div>
+                    {/if}
+                  </section>
+                {/key}
               {:else}
-                <p class="empty">Jev left this one untranslated. It looked like a click or a copy, not something to say.</p>
-                <div class="row">
-                  <button type="button" disabled={busy} onclick={() => focused && translateAgain(focused)}>
-                    Translate anyway
-                  </button>
-                </div>
+                <section class="card waiting" in:fade={{ duration: motion }}>
+                  <h2>Waiting</h2>
+                  <p class="empty">Copy a message from a customer, or write below in {myLanguage}.</p>
+                  <p class="hint">Ctrl+Alt+C reads the clipboard as {myLanguage} and puts the customer language back on the clipboard.</p>
+                </section>
               {/if}
+            </div>
+
+            <section class="card compose">
+              <h2>Write in {myLanguage}</h2>
+              <textarea
+                bind:value={compose}
+                rows="3"
+                placeholder="Write the reply in your language. The translation comes out in the customer language, ready to paste."
+              ></textarea>
+              <div class="row">
+                <button type="button" class="primary" disabled={busy || compose.trim().length === 0} onclick={() => translateCompose(false)}>
+                  Translate this
+                </button>
+              </div>
             </section>
-          {/key}
-        {:else}
-          <section class="card reading">
-            <h2>Waiting</h2>
-            <p class="empty">Copy a message from a customer, or write below in {myLanguage}.</p>
-            <p class="hint">Ctrl+Alt+C reads the clipboard as {myLanguage} and puts the customer language back on the clipboard.</p>
-          </section>
-        {/if}
+          </main>
 
-        <section class="card compose">
-          <h2>Write in {myLanguage}</h2>
-          <textarea
-            bind:value={compose}
-            rows="4"
-            placeholder="Write the reply in your language. The translation comes out in the customer language, ready to paste."
-          ></textarea>
-          <div class="row">
-            <button type="button" class="primary" disabled={busy || compose.trim().length === 0} onclick={() => translateCompose(false)}>
-              Translate this
-            </button>
-          </div>
-        </section>
-      </main>
+          <aside class="panel history-rail">
+            <h2>History</h2>
+            <p class="hint">The last turns travel with the next translation. They stay until you close the app.</p>
+            {#if history.length === 0}
+              <p class="empty">No turns yet.</p>
+            {:else}
+              <div class="history">
+                {#each [...history].reverse() as turn (turn.id)}
+                  <button
+                    type="button"
+                    class:current={turn.id === focused?.id}
+                    onclick={() => (focusId = turn.id)}
+                    in:fade={{ duration: motion }}
+                    out:fade={{ duration: reduceMotion ? 0 : 120 }}
+                    animate:flip={{ duration: motion }}
+                  >
+                    <strong>{turn.outputLanguage} · {languageName(turn.detectedLanguage)}</strong>
+                    <span>{turn.translation ?? turn.error ?? turn.source}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </aside>
+        </div>
+      {:else}
+        <div class="layout config" in:fly={{ y: reduceMotion ? 0 : 14, duration: motion }} out:fade={{ duration: reduceMotion ? 0 : 140 }}>
+          <div class="config-column">
+            <section class="card">
+              <h2>Languages</h2>
+              <div class="fields">
+                <label class="field">
+                  My language
+                  <input bind:value={settings.myLanguage} placeholder="Vietnamese, English, Français…" onblur={save} />
+                </label>
+                <label class="field">
+                  Customer language
+                  <input
+                    bind:value={settings.targetLanguage}
+                    placeholder="Paste a language, for example English or 日本語"
+                    onblur={save}
+                  />
+                </label>
+              </div>
+              <p class="hint">
+                Text in {myLanguage} becomes a reply in {customerLanguage}. Anything else is translated into {myLanguage} so you can read it.
+              </p>
+            </section>
 
-      <aside class="panel history-rail">
-        <h2>History</h2>
-        <p class="hint">The last turns travel with the next translation. They stay until you close the app.</p>
-        {#if history.length === 0}
-          <p class="empty">No turns yet.</p>
-        {:else}
-          <div class="history">
-            {#each [...history].reverse() as turn (turn.id)}
-              <button type="button" class:current={turn.id === focused?.id} onclick={() => (focusId = turn.id)}>
-                <strong>{turn.outputLanguage} · {languageName(turn.detectedLanguage)}</strong>
-                <span>{turn.translation ?? turn.error ?? turn.source}</span>
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </aside>
-    </div>
-  {:else}
-    <div class="layout config">
-      <div class="config-column">
-        <section class="card">
-          <h2>Languages</h2>
-          <div class="fields">
-            <label class="field">
-              My language
-              <input bind:value={settings.myLanguage} placeholder="Vietnamese, English, Français…" onblur={save} />
-            </label>
-            <label class="field">
-              Customer language
-              <input
-                bind:value={settings.targetLanguage}
-                placeholder="Paste a language, for example English or 日本語"
-                onblur={save}
-              />
-            </label>
-          </div>
-          <p class="hint">
-            Text in {myLanguage} becomes a reply in {customerLanguage}. Anything else is translated into {myLanguage} so you can read it.
-          </p>
-        </section>
+            <section class="card">
+              <h2>Direction</h2>
+              <div class="choices">
+                <label>
+                  <input type="radio" bind:group={settings.direction} value="auto" onchange={save} />
+                  <span>Auto. My language becomes the reply. Other languages become my language.</span>
+                </label>
+                <label>
+                  <input type="radio" bind:group={settings.direction} value="customer" onchange={save} />
+                  <span>Always write the reply in the customer language.</span>
+                </label>
+                <label>
+                  <input type="radio" bind:group={settings.direction} value="mine" onchange={save} />
+                  <span>Always show the meaning in my language.</span>
+                </label>
+              </div>
+            </section>
 
-        <section class="card">
-          <h2>Direction</h2>
-          <div class="choices">
-            <label>
-              <input type="radio" bind:group={settings.direction} value="auto" onchange={save} />
-              <span>Auto. My language becomes the reply. Other languages become my language.</span>
-            </label>
-            <label>
-              <input type="radio" bind:group={settings.direction} value="customer" onchange={save} />
-              <span>Always write the reply in the customer language.</span>
-            </label>
-            <label>
-              <input type="radio" bind:group={settings.direction} value="mine" onchange={save} />
-              <span>Always show the meaning in my language.</span>
-            </label>
-          </div>
-        </section>
+            <section class="card span-2">
+              <h2>Tone</h2>
+              <div class="tones">
+                {#each TONES as tone (tone.id)}
+                  <button type="button" class:active={toneId === tone.id} onclick={() => useTone(tone.id)}>
+                    {tone.label}
+                  </button>
+                {/each}
+              </div>
+              <label class="field">
+                System prompt
+                <textarea
+                  bind:value={settings.systemPrompt}
+                  rows="8"
+                  onblur={() => {
+                    toneId = "custom";
+                    save();
+                  }}
+                ></textarea>
+              </label>
+            </section>
 
-        <section class="card">
-          <h2>Tone</h2>
-          <div class="tones">
-            {#each TONES as tone (tone.id)}
-              <button type="button" class:active={toneId === tone.id} onclick={() => useTone(tone.id)}>
-                {tone.label}
-              </button>
-            {/each}
-          </div>
-          <label class="field">
-            System prompt
-            <textarea
-              bind:value={settings.systemPrompt}
-              rows="8"
-              onblur={() => {
-                toneId = "custom";
-                save();
-              }}
-            ></textarea>
-          </label>
-        </section>
+            <section class="card">
+              <h2>Clipboard</h2>
+              <label class="watch">
+                <input type="checkbox" bind:checked={settings.watchClipboard} onchange={save} />
+                Translate whatever I copy
+              </label>
+              <p class="hint">Ctrl+Alt+C still translates a reply you copied in {myLanguage}, while this window is open.</p>
+              <button type="button" class="ghost" onclick={clearHistory}>Clear history</button>
+            </section>
 
-        <section class="card">
-          <h2>Clipboard</h2>
-          <label class="watch">
-            <input type="checkbox" bind:checked={settings.watchClipboard} onchange={save} />
-            Translate whatever I copy
-          </label>
-          <p class="hint">Ctrl+Alt+C still translates a reply you copied in {myLanguage}, while this window is open.</p>
-          <button type="button" class="ghost" onclick={clearHistory}>Clear history</button>
-        </section>
-
-        <section class="card">
-          <h2>API keys</h2>
-          <p class="hint">Keys travel with the app. Leave a box empty to keep the saved key.</p>
-          <div class="fields">
-            <label class="field">
-              Jev key {jevKeySet ? "(saved)" : "(missing)"}
-              <input
-                type="password"
-                bind:value={jevKey}
-                autocomplete="off"
-                placeholder={jevKeySet ? "Saved. Paste a new key to replace it." : "Paste the Jev key"}
-              />
-            </label>
-            <label class="field">
-              DeepSeek key {deepseekKeySet ? "(saved)" : "(missing)"}
-              <input
-                type="password"
-                bind:value={deepseekKey}
-                autocomplete="off"
-                placeholder={deepseekKeySet ? "Saved. Paste a new key to replace it." : "Paste the DeepSeek key"}
-              />
-            </label>
+            <section class="card">
+              <h2>API keys</h2>
+              <p class="hint">Keys travel with the app. Leave a box empty to keep the saved key.</p>
+              <div class="fields">
+                <label class="field">
+                  Jev key {jevKeySet ? "(saved)" : "(missing)"}
+                  <input
+                    type="password"
+                    bind:value={jevKey}
+                    autocomplete="off"
+                    placeholder={jevKeySet ? "Saved. Paste a new key to replace it." : "Paste the Jev key"}
+                  />
+                </label>
+                <label class="field">
+                  DeepSeek key {deepseekKeySet ? "(saved)" : "(missing)"}
+                  <input
+                    type="password"
+                    bind:value={deepseekKey}
+                    autocomplete="off"
+                    placeholder={deepseekKeySet ? "Saved. Paste a new key to replace it." : "Paste the DeepSeek key"}
+                  />
+                </label>
+              </div>
+              <button type="button" class="primary" disabled={busy} onclick={saveKeys}>Save keys</button>
+            </section>
           </div>
-          <button type="button" class="primary" disabled={busy} onclick={saveKeys}>Save keys</button>
-        </section>
-      </div>
-    </div>
-  {/if}
+        </div>
+      {/if}
+    {/key}
+  </div>
 </div>
