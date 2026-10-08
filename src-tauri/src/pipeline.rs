@@ -99,6 +99,7 @@ pub fn run(
     source: &str,
     origin: &str,
     force: bool,
+    direct_reply: bool,
     id: u64,
     jev_key: &str,
     deepseek_key: &str,
@@ -122,6 +123,10 @@ pub fn run(
             error: Some("Nothing to translate.".into()),
             created_ms: now,
         };
+    }
+
+    if direct_reply {
+        return translate_direct(client, settings, history, &source, origin, id, deepseek_key, now, on_status);
     }
 
     on_status("Jev is reading the copy…");
@@ -281,6 +286,54 @@ fn ask_jev(
 
     let value = post_json(client, &url, &key, body)?;
     parse_jev(&value, my_language).ok_or_else(|| "Jev returned a decision this app could not read.".into())
+}
+
+fn translate_direct(
+    client: &reqwest::blocking::Client,
+    settings: &Settings,
+    history: &[Turn],
+    source: &str,
+    origin: &str,
+    id: u64,
+    deepseek_key: &str,
+    now: u64,
+    on_status: &dyn Fn(&str),
+) -> Turn {
+    let chosen = route("customer", true, &settings.target_language, &settings.my_language);
+    let detected = filled(&settings.my_language, "Vietnamese").to_string();
+    on_status("Translating into the customer language…");
+    match ask_deepseek(client, settings, history, source, &detected, &chosen, deepseek_key) {
+        Ok(translation) => Turn {
+            id,
+            origin: origin.into(),
+            source: source.into(),
+            detected_language: detected,
+            action: "translate".into(),
+            action_confidence: 1.0,
+            language_confidence: 1.0,
+            output_language: chosen.output_language,
+            route_kind: chosen.kind.into(),
+            translation: Some(translation),
+            skipped: false,
+            error: None,
+            created_ms: now,
+        },
+        Err(err) => Turn {
+            id,
+            origin: origin.into(),
+            source: source.into(),
+            detected_language: detected,
+            action: "translate".into(),
+            action_confidence: 1.0,
+            language_confidence: 1.0,
+            output_language: chosen.output_language,
+            route_kind: chosen.kind.into(),
+            translation: None,
+            skipped: false,
+            error: Some(err),
+            created_ms: now,
+        },
+    }
 }
 
 fn ask_deepseek(
@@ -528,6 +581,13 @@ mod tests {
         let chosen = route("auto", false, "Japanese", "French");
         assert_eq!(chosen.kind, "reading");
         assert_eq!(chosen.output_language, "French");
+    }
+
+    #[test]
+    fn shortcut_always_uses_the_customer_language() {
+        let chosen = route("customer", false, "English", "Vietnamese");
+        assert_eq!(chosen.kind, "reply");
+        assert_eq!(chosen.output_language, "English");
     }
 
     #[test]

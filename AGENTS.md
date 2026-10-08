@@ -8,7 +8,9 @@ Working name: `rt-translate`.
 
 This is a desk tool for talking with customers. The owner chooses two languages in the window: my language, and the customer language. My language defaults to Vietnamese. Neither language is fixed in code.
 
-Input is the clipboard, plus a box where the owner can type a reply in their language. Do not add a file drop, a selection grabber, or a hotkey unless the owner asks.
+Input is the clipboard, plus a box where the owner can type a reply in their language. Do not add a file drop or a selection grabber unless the owner asks.
+
+Ctrl+Alt+C is the reply shortcut. It reads the clipboard, treats that text as my language, skips Jev, asks DeepSeek for the customer language, and writes the reply back onto the clipboard. The shortcut exists only while the app is open. It is not an install and it is not an autostart entry. Do not add another hotkey unless the owner asks.
 
 On each text, in order:
 
@@ -56,6 +58,8 @@ Confirmed by the owner:
 - UI: TypeScript with Svelte 5, built by Vite. Not SvelteKit. This is one desktop window, so a router app is extra structure.
 
 Svelte 5 is the UI framework because the owner asked for something simple, able to update in realtime, and able to take animation.
+
+Visual system: Acrylic (Fluent Material), recorded in `DESIGN.md`. Do not restyle unless the owner asks.
 
 - Realtime: Svelte 5 updates the DOM from fine-grained `$state`. Streaming text, partial translations, and Tauri events can change that state directly. Do not buffer a finished result just to avoid a re-render.
 - Animation: use `svelte/transition`, `svelte/animate`, and `svelte/motion` first. Do not add a second animation library until those cannot do the motion the owner asked for.

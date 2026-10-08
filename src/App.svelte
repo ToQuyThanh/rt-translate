@@ -23,6 +23,9 @@
   let deepseekKey = $state("");
   let jevKeySet = $state(false);
   let deepseekKeySet = $state(false);
+  let reduceMotion = $state(
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
 
   const focused = $derived(history.find((turn) => turn.id === focusId) ?? history.at(-1) ?? null);
   const working = $derived(status.endsWith("…"));
@@ -135,7 +138,9 @@
   <header>
     <div>
       <h1>rt-translate</h1>
-      <p>Copy a customer message, or write your reply in {settings.myLanguage || "your language"}.</p>
+      <p>
+        Copy a reply in {settings.myLanguage || "your language"}, then press Ctrl+Alt+C. The customer language is put on the clipboard.
+      </p>
     </div>
     <div class="live">
       <span class="dot" class:busy={working} class:off={!settings.watchClipboard && !working}></span>
@@ -226,7 +231,7 @@
     <main class="panel stage">
       {#if focused}
         {#key focused.id}
-          <section class="card" in:fly={{ y: 10, duration: 220 }}>
+          <section class="card" in:fly={{ y: reduceMotion ? 0 : 10, duration: reduceMotion ? 0 : 220 }}>
             <h2>{focused.origin === "compose" ? "What you wrote" : "Copied text"}</h2>
             <div class="meta">
               <span class="pill">{languageName(focused.detectedLanguage)}</span>
@@ -240,7 +245,7 @@
             <div class="source">{focused.source}</div>
           </section>
 
-          <section class="card" in:fade={{ duration: 180 }}>
+          <section class="card" in:fade={{ duration: reduceMotion ? 0 : 180 }}>
             <h2>{focused.routeKind === "reply" ? "Paste this reply" : "Meaning"}</h2>
             {#if focused.error}
               <p class="error">{focused.error}</p>
@@ -269,7 +274,7 @@
       {/if}
 
       <section class="card">
-        <h2>Write in {settings.myLanguage || "your language"}</h2>
+        <h2>Or write here in {settings.myLanguage || "your language"}</h2>
         <textarea
           bind:value={compose}
           rows="4"

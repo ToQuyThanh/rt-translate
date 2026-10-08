@@ -40,7 +40,10 @@ enum Msg {
         deepseek_key: String,
         reply: Sender<Result<Snapshot, String>>,
     },
+    DirectReply,
 }
+
+const REPLY_SHORTCUT: &str = "Ctrl+Alt+C";
 
 struct Desk {
     settings: Settings,
@@ -287,6 +290,20 @@ fn load_dotenv() {
 pub fn run() {
     load_dotenv();
     let (tx, rx) = mpsc::channel();
+    let shortcut_tx = tx.clone();
+    let shortcut_plugin = tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(move |app, shortcut, event| {
+            use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            if !shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyC) {
+                return;
+            }
+            let _ = app.emit("status", "Translating your copy into the customer language…");
+            let _ = shortcut_tx.send(Msg::DirectReply);
+        })
+        .build();
     let mut context = tauri::generate_context!();
     // Absolute path beside the exe or AppImage. A relative path would point
     // inside the read-only AppImage mount, and the default would be the OS profile.
@@ -295,8 +312,16 @@ pub fn run() {
     context.config_mut().app.app_directories_override =
         Some(tauri::utils::config::AppDirectoriesOverride::Root(data_dir));
     tauri::Builder::default()
+        .plugin(shortcut_plugin)
         .manage(Worker { tx })
-        .setup(|app| {
+        .setup(move |app| {
+            use tauri_plugin_global_shortcut::GlobalShortcutExt;
+            if let Err(err) = app.global_shortcut().register("ctrl+alt+c") {
+                let _ = app.emit(
+                    "status",
+                    format!("{REPLY_SHORTCUT} is already used by another program: {err}"),
+                );
+            }
             let handle = app.handle().clone();
             thread::spawn(move || worker_loop(handle, rx));
             Ok(())
@@ -345,7 +370,7 @@ fn worker_loop(app: AppHandle, rx: Receiver<Msg>) {
     };
     let _ = app.emit(
         "status",
-        "Watching the clipboard. Copy a message, or write a reply.",
+        format!("Copy a reply in your language, then press {REPLY_SHORTCUT}."),
     );
 
     loop {
@@ -372,13 +397,13 @@ fn handle_msg(
             force,
             reply,
         } => {
-            let turn = translate(app, desk, text, &origin, force);
+            let turn = translate(app, desk, text, &origin, force, false);
             let _ = reply.send(Ok(turn));
         }
         Msg::ReadClipboard { reply } => {
             let result = match board {
                 Some(board) => match board.get_text() {
-                    Ok(text) => Ok(translate(app, desk, text, "clipboard", false)),
+                    Ok(text) => Ok(translate(app, desk, text, "clipboard", false, false)),
                     Err(err) => Err(format!("Could not read the clipboard: {err}")),
                 },
                 None => Err("Clipboard unavailable.".into()),
@@ -434,6 +459,81 @@ fn handle_msg(
             };
             let _ = reply.send(result);
         }
+        Msg::DirectReply => reply_from_clipboard(app, desk, board),
+    }
+}
+
+fn reply_from_clipboard(app: &AppHandle, desk: &mut Desk, board: Option<&mut arboard::Clipboard>) {
+    let Some(board) = board else {
+        let _ = app.emit("status", "Clipboard unavailable.");
+        return;
+    };
+    let text = match board.get_text() {
+        Ok(text) => text.trim().to_string(),
+        Err(err) => {
+            let _ = app.emit("status", format!("Could not read the clipboard: {err}"));
+            return;
+        }
+    };
+    if text.is_empty() {
+        let _ = app.emit(
+            "status",
+            format!("Copy a reply in your language, then press {REPLY_SHORTCUT}."),
+        );
+        return;
+    }
+    if text == desk.suppress {
+        let _ = app.emit("status", "That reply is already on the clipboard. Paste it.");
+        return;
+    }
+    let cached = desk.history.iter().rev().find_map(|turn| {
+        let ready = turn.source.trim() == text
+            && turn.route_kind == "reply"
+            && turn.error.is_none()
+            && turn
+                .translation
+                .as_ref()
+                .is_some_and(|item| !item.trim().is_empty());
+        ready.then(|| {
+            (
+                turn.translation.clone().unwrap_or_default(),
+                turn.output_language.clone(),
+            )
+        })
+    });
+    if let Some((translation, language)) = cached {
+        place_reply(app, desk, board, &translation, &language);
+        return;
+    }
+    let turn = translate(app, desk, text, "shortcut", true, true);
+    if let Some(translation) = turn.translation.clone() {
+        let language = turn.output_language.clone();
+        place_reply(app, desk, board, &translation, &language);
+    }
+}
+
+fn place_reply(
+    app: &AppHandle,
+    desk: &mut Desk,
+    board: &mut arboard::Clipboard,
+    translation: &str,
+    language: &str,
+) {
+    match board.set_text(translation.to_string()) {
+        Ok(()) => {
+            desk.suppress = translation.to_string();
+            desk.last_clipboard = translation.to_string();
+            let _ = app.emit(
+                "status",
+                format!("Reply in {language} is on the clipboard. Paste it."),
+            );
+        }
+        Err(err) => {
+            let _ = app.emit(
+                "status",
+                format!("Translated, but the clipboard could not be updated: {err}"),
+            );
+        }
     }
 }
 
@@ -469,10 +569,17 @@ fn poll_clipboard(app: &AppHandle, desk: &mut Desk, board: Option<&mut arboard::
         desk.last_clipboard = text;
         return;
     }
-    translate(app, desk, text, "clipboard", false);
+    translate(app, desk, text, "clipboard", false, false);
 }
 
-fn translate(app: &AppHandle, desk: &mut Desk, text: String, origin: &str, force: bool) -> Turn {
+fn translate(
+    app: &AppHandle,
+    desk: &mut Desk,
+    text: String,
+    origin: &str,
+    force: bool,
+    direct_reply: bool,
+) -> Turn {
     let trimmed = text.trim().to_string();
     if origin == "clipboard" {
         desk.last_clipboard = trimmed.clone();
@@ -491,6 +598,7 @@ fn translate(app: &AppHandle, desk: &mut Desk, text: String, origin: &str, force
         &trimmed,
         origin,
         force,
+        direct_reply,
         id,
         &jev_key,
         &deepseek_key,

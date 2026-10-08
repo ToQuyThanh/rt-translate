@@ -19,6 +19,7 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "blocking"] }
 arboard = "3"
 dotenvy = "0.15"
+tauri-plugin-global-shortcut = "2.3"
 
 [profile.release]
 codegen-units = 1
