@@ -32,9 +32,12 @@ Two status colors are not in the catalog. They exist so a failed translation and
 
 ## Layout
 
-- A responsive grid. The settings column and the conversation column sit side by side.
-- Below 768px the columns stack. Nothing scrolls sideways.
+- The command bar stays at the top. Its menu is a light-dismiss acrylic flyout. The menu switches the window between Working and Config.
+- Working is the desk: the copied or written text, the rendered reply, the compose box, and history.
+- Config holds languages, direction, tone, the clipboard watch, and API keys.
+- On a wide window, history sits beside the conversation. Below 768px it stacks under the conversation. Nothing scrolls sideways.
 - Page padding is 16px. Cards use 24px where the surface is a flyout, and 16px where the column is already padded.
+- Source and reply render as paragraphs. A blank line starts a new paragraph. A single line break stays inside the paragraph. The reply uses display type at a reading size.
 
 ## Do
 
@@ -98,6 +101,7 @@ Dark mode keeps the same radius, type, blur, primary, and accent. It replaces th
 Component rules:
 
 - The header is the command bar: acrylic tint, noise, 30px blur, 12px radius, medium shadow.
+- The menu flyout uses that same material, the larger shadow, and dismisses on an outside click or Escape.
 - The noise layer tiles at 3px so the conic grain stays fine instead of turning into rays.
 - Settings and conversation cards use that same material.
 - Primary actions use `#0067c0` with a white label. Hover is `#005aa8`. Pressed scale is 0.98.
