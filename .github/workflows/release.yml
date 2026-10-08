@@ -18,9 +18,9 @@ jobs:
             args: --bundles appimage
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -49,14 +49,14 @@ jobs:
 
       - name: Upload Windows zip
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rt-translate-windows
           path: rt-translate-windows.zip
 
       - name: Upload Linux AppImage
         if: matrix.os == 'ubuntu-22.04'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rt-translate-linux
           path: src-tauri/target/release/bundle/appimage/*.AppImage
