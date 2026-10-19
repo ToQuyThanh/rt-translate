@@ -82,7 +82,11 @@ jobs:
       - name: Zip the Windows executable
         if: matrix.os == 'windows-latest' && startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path src-tauri/target/release/rt-translate.exe -DestinationPath rt-translate-${{ github.ref_name }}-windows-x64.zip
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path src-tauri/target/release/rt-translate.exe -DestinationPath "release/rt-translate-${{ github.ref_name }}-windows-x64.zip"
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe" -Destination release/
+          Get-ChildItem release | Select-Object Name, Length
 
       - name: Attach Windows files to the release
         if: matrix.os == 'windows-latest' && startsWith(github.ref, 'refs/tags/v')
@@ -90,8 +94,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          gh release upload "${{ github.ref_name }}" \
-            "rt-translate-${{ github.ref_name }}-windows-x64.zip" \
-            "src-tauri/target/release/bundle/nsis/rt-translate_${VERSION}_x64-setup.exe" \
-            --clobber
+          shopt -s nullglob
+          files=(release/*)
+          printf 'uploading: %s\n' "${files[@]}"
+          gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber
