@@ -1,128 +1,117 @@
-# Acrylic (Fluent Material)
+# ABeam desk (navy and warm neutrals)
 
-Visual system for rt-translate. Source: [Acrylic (Fluent Material)](https://designmd.app/library/acrylic-fluent), from the Microsoft Fluent Design System (2017–present). Reference surfaces are Windows 11 flyouts, command bars, and context menus.
+Visual system for rt-translate. It replaced Acrylic (Fluent Material) in the main-window redesign. The source is the ABeam Consulting design language: navy and warm neutrals, squared 2px corners, hairline borders, and no shadows.
 
-The material is a translucent tint plus a faint noise texture. It sits under the interactive controls. Buttons, fields, and badges stay more opaque so they remain readable. The app does not become a marketing page. The same window, languages, shortcut, and history stay as they are.
+One window. Everything fits without a page scroll; only the text panes and the history list scroll inside themselves. The window, languages, shortcut, tone, and history stay as they are.
 
 Defining traits:
 
-- Translucency, blur, and a subtle noise texture.
-- The command bar and cards use that material. Controls sit on top of it.
-- Mode-aware. The published tokens are light. When the system asks for dark, the same material uses a dark tint.
-- Radius scale: 4px, 8px, 12px.
+- Navy `#001964` for brand, primary actions, and selection. Warm cream and sand for surfaces.
+- Every radius is 2px. The status dot is the only circle.
+- Hairline borders do the work shadows used to do. No shadows anywhere.
+- Motion is opacity only, 120ms, `cubic-bezier(0.2, 0, 0.2, 1)`. Nothing slides, nothing scales.
 
 ## Colors
 
-- Background `#f3f3f3`
-- Surface `rgba(255, 255, 255, 0.65)`
-- Surface, strong `rgba(255, 255, 255, 0.85)`
-- Border `rgba(0, 0, 0, 0.08)`
-- Text `#1b1b1b`
-- Muted text `#5c5c5c`
-- Primary `#0067c0`, white label
-- Accent `#744da9`
-
-Two status colors are not in the catalog. They exist so a failed translation and a quiet live dot stay distinct: danger `#a4262c`, and a ready dot in primary blue.
+- Navy `#001964`
+- Navy-50 `#f2f4f9` (selected history row)
+- Navy-100 `#e4e8f1` (navy badge)
+- Taupe `#7d6e59` (eyebrow labels)
+- Sand `#c8beaa` (skipped dot)
+- Cream `#f0ebe3` (compose output)
+- Warm-50 `#f8f5f0` (page and plain text boxes)
+- Text `#1a1a1a`, secondary `#4d4d4d`, muted `#808080`
+- Borders `#e0e0e0` (subtle), `#cccccc` (default)
+- Success `#2e7d52`, warning `#c8893b` with badge `#f6ecdd` / `#8a5a1e`
+- Danger `#a4262c`
 
 ## Typography
 
-- Display and title: Segoe UI Variable Display, Segoe UI, sans-serif
-- Body and controls: Segoe UI Variable, Segoe UI, system-ui, sans-serif
-- Labels in caps: 0.75rem, weight 600, letter-spacing 0.06em
+- Segoe UI, then Yu Gothic UI, then system sans.
+- Sizes: 11 (eyebrow and meta), 12, 13, 14, 15 (content), 16, 18 (app name).
+- Eyebrow: 11px, 600, letter-spacing 0.1em, uppercase, taupe.
+- Text panes: 15px / 1.6, `white-space: pre-wrap`.
+- App name: 18px / 700, navy, letter-spacing -0.01em.
 
 ## Layout
 
-- The command bar stays at the top. Its menu is a light-dismiss acrylic flyout. The menu switches the window between Working and Config.
-- The window fills the viewport. Working and Config scroll inside that frame. Nothing scrolls sideways.
-- Working is the desk. On a wide window the copied text and the reply sit side by side and fill the reading area. The compose box stays at the bottom. History scrolls in its own rail.
-- Below 1080px the copied text and the reply stack. Below 768px history moves under the conversation and keeps its own scroll.
-- Config uses two columns on a wide window and one column below 768px. Languages, direction, tone, the clipboard watch, and API keys stay on that page.
-- Page padding is 16px. Cards use 24px on a wide window, and 16px below 768px.
-- Source and reply render as paragraphs. A blank line starts a new paragraph. A single line break stays inside the paragraph. The reply uses display type at a reading size.
-- Motion is a short entrance: the view, the menu, the reply, and a history reorder. `prefers-reduced-motion` removes those, along with the live-dot pulse and button press.
+- Root: `100vh`, `overflow: hidden`, flex column. The window itself never scrolls. Minimum usable window is about 1000×640.
+- Header is a 55px white bar with a 1px `#e0e0e0` bottom border, padding `10px 20px`, gap 16. Order: app name, language pair, Auto/Manual, spacer, status, history toggle.
+- Body is a flex row with `min-height: 0`. Left is the desk (padding 16, gap 16), right is the 320px history rail with its own left border.
+- Incoming panel: `flex: 1 1 0`, white, 1px border, grid of two equal columns. Left column has a right border. Both columns are `padding: 16px 20px`, gap 12.
+- Compose panel: `flex: none`, two equal columns, each 104px tall (textarea and output).
+- Every flex or grid child that holds scrolling content needs `min-height: 0`.
+- Below 1000px the history rail narrows to 260px. Below 780px the incoming columns stack and the compose columns stack.
+
+## Components
+
+- Button: radius 2, weight 600, letter-spacing 0.01em. Small is 32px / 13px / `6px 14px`, medium is 40px / 14px / `9px 20px`. Primary is a navy fill with white text. Secondary is transparent with a 1px navy border and navy text. Quiet (history toggle) is a white fill with a `#cccccc` border and navy 13px text. Hover is `opacity: 0.82`. Disabled is `opacity: 0.45` and `not-allowed`.
+- Badge: 12px / 600, `4px 10px`, radius 2, nowrap. Neutral `#eee` / `#333`, navy `#e4e8f1` / `#001964`, warning `#f6ecdd` / `#8a5a1e`.
+- Language pair control: 34px, border `#cccccc`, three cells `[From] [⇄] [To]`. The swap cell is cream with hairline side borders.
+- Mode control: segmented Auto | Manual, 34px. Active is a navy fill with white text.
+- Badges never wrap, so the column header row wraps instead.
 
 ## Do
 
-- Keep visible focus, hover, and pressed states.
-- Honor `prefers-reduced-motion` and `prefers-reduced-transparency`.
-- Keep WCAG AA contrast for text and controls.
+- Keep visible focus. `:focus-visible` is a 2px navy outline, 2px offset.
+- Keep the status text short and factual; copy follows the handoff examples.
+- Honor `prefers-reduced-motion` by removing the fades.
 
 ## Do not
 
-- Do not restyle this app with a second visual system.
+- Do not add shadows, blur, gradients, or translucency. This replaced Acrylic.
+- Do not round beyond 2px.
 - Do not add a landing page, pricing, or a footer. This is one desk window.
 - Do not use Tailwind. The styles live in `src/app.css`.
+- Do not restyle with a second visual system.
 
 # Technical specs
 
-Implementation file: `src/app.css`. The window follows the system light or dark setting.
+Implementation file: `src/app.css`. The window is light only. Dark mode is not part of this system until the owner asks for it.
 
 ### CSS
 
 ```css
 :root {
-  --color-bg: #f3f3f3;
-  --color-surface: rgba(255, 255, 255, 0.65);
-  --color-surface-strong: rgba(255, 255, 255, 0.85);
-  --color-border: rgba(0, 0, 0, 0.08);
-  --color-text: #1b1b1b;
-  --color-text-muted: #5c5c5c;
-  --color-primary: #0067c0;
-  --color-primary-hover: #005aa8;
-  --color-accent: #744da9;
-  --color-danger: #a4262c;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-pill: 999px;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --blur-backdrop: 30px;
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  --acrylic-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.45));
-  --acrylic-noise: repeating-conic-gradient(rgba(0, 0, 0, 0.015) 0% 0.5%, transparent 0% 1%);
-  --acrylic-border: 1px solid rgba(255, 255, 255, 0.5);
-  --ease-standard: cubic-bezier(0.8, 0, 0.2, 1);
+  color-scheme: light;
+  --navy: #001964;
+  --navy-50: #f2f4f9;
+  --navy-100: #e4e8f1;
+  --taupe: #7d6e59;
+  --sand: #c8beaa;
+  --cream: #f0ebe3;
+  --warm-50: #f8f5f0;
+  --text: #1a1a1a;
+  --text-secondary: #4d4d4d;
+  --text-muted: #808080;
+  --border: #e0e0e0;
+  --border-strong: #cccccc;
+  --success: #2e7d52;
+  --warning: #c8893b;
+  --warning-bg: #f6ecdd;
+  --warning-text: #8a5a1e;
+  --danger: #a4262c;
+  --radius: 2px;
+  --font-sans: "Segoe UI", "Segoe UI Variable Text", "Yu Gothic UI", system-ui, -apple-system,
+    "Noto Sans", sans-serif;
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --fade: 120ms;
 }
-```
-
-Dark mode keeps the same radius, type, blur, primary, and accent. It replaces the light tint:
-
-```css
---color-bg: #1c1c1c;
---color-surface: rgba(32, 32, 32, 0.72);
---color-surface-strong: rgba(44, 44, 44, 0.9);
---color-border: rgba(255, 255, 255, 0.08);
---color-text: #ffffff;
---color-text-muted: #c4c4c4;
---acrylic-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
---acrylic-border: 1px solid rgba(255, 255, 255, 0.18);
 ```
 
 Component rules:
 
-- The header is the command bar: acrylic tint, noise, 30px blur, 12px radius, medium shadow.
-- The menu flyout uses that same material, the larger shadow, and dismisses on an outside click or Escape.
-- The noise layer tiles at 3px so the conic grain stays fine instead of turning into rays.
-- Settings and conversation cards use that same material.
-- Primary actions use `#0067c0` with a white label. Hover is `#005aa8`. Pressed scale is 0.98.
-- Other buttons use the strong surface, a 1px border, and a small shadow.
-- Fields are nearly opaque, 4px radius. Focus is a 3px ring at 25% primary.
-- Every control shows a 2px primary outline on `:focus-visible`.
-- Pills are 999px badges on the strong surface.
-- If backdrop blur is unavailable, or `prefers-reduced-transparency: reduce` is set, the command bar and cards become solid.
-- `prefers-reduced-motion: reduce` removes the live-dot pulse, button motion, the view and menu entrance, the reply entrance, and the history reorder.
-
-### Variables
-
-`--bg: #f3f3f3`, `--fg: #1b1b1b`, `--accent: #0067c0`, `--surface: #f3f3f3`, `--radius: 8px`, `--spacing: 16px`, `--font-display: 'Segoe UI Variable Display', 'Segoe UI', sans-serif`, `--font-body: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif`
+- Header: white, 1px `#e0e0e0` bottom border, no radius, no shadow.
+- Panels (incoming, compose): white, 1px `#e0e0e0`, radius 2.
+- Text boxes: plain is cream-50 `#f8f5f0` with no border. Outlined is white with a 1px `#e0e0e0` border. Compose output is cream `#f0ebe3`.
+- History rows are full-width buttons, `12px 20px`, bottom border, and a 3px left border that is transparent until selected (navy). Source text clamps to 2 lines.
+- Tone, keys, and watching live in a `<dialog>` opened from the language pair. They are not a second page.
+- `prefers-reduced-motion: reduce` sets all transition durations to 0.
 
 ### Checklist
 
-- Text and controls meet WCAG AA on both the light and dark materials.
-- Focus is visible. The window is usable from the keyboard.
-- Hover and pressed states are predictable.
-- The layout stacks below 768px.
-- `prefers-reduced-motion` and `prefers-reduced-transparency` are honored.
+- Text and controls meet WCAG AA on white and on warm-50.
+- Focus is visible. The window is usable from the keyboard, including Ctrl+Enter to translate and Ctrl+B to toggle history.
+- The page never scrolls. Only panes and the history list scroll.
+- The layout holds at 1000×640 and stacks below 780px.
 - Styles are plain CSS in `src/app.css`. Tailwind is not used.

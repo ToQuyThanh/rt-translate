@@ -59,7 +59,7 @@ Confirmed by the owner:
 
 Svelte 5 is the UI framework because the owner asked for something simple, able to update in realtime, and able to take animation.
 
-Visual system: Acrylic (Fluent Material), recorded in `DESIGN.md`. Do not restyle unless the owner asks.
+Visual system: ABeam (navy and warm neutrals), recorded in `DESIGN.md`. Do not restyle unless the owner asks.
 
 - Realtime: Svelte 5 updates the DOM from fine-grained `$state`. Streaming text, partial translations, and Tauri events can change that state directly. Do not buffer a finished result just to avoid a re-render.
 - Animation: use `svelte/transition`, `svelte/animate`, and `svelte/motion` first. Do not add a second animation library until those cannot do the motion the owner asked for.

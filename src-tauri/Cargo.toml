@@ -1,6 +1,6 @@
 [package]
 name = "rt-translate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Clipboard translator for customer conversations"
 authors = ["ToQuyThanh"]
 edition = "2021"
